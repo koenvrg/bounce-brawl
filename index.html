@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Bounce Brawl</title>
+  <meta name="theme-color" content="#05010d">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="ui">
+    <!-- TITLE -->
+    <section id="screen-title" class="screen">
+      <div class="title-wrap">
+        <h1 class="logo"><span class="l1">BOUNCE</span><span class="l2">BRAWL</span></h1>
+        <p class="tagline">Up to 4 players. One arena. Last paddle standing.</p>
+        <nav class="menu">
+          <button class="btn primary" data-act="play">Play</button>
+          <button class="btn" data-act="host">Host LAN game</button>
+          <button class="btn" data-act="join">Join LAN game</button>
+          <button class="btn" data-act="stats">Stats</button>
+          <button class="btn" data-act="help">How to play</button>
+        </nav>
+        <div class="toggles">
+          <button class="chip" data-act="toggle-music" id="t-music">Music: On</button>
+          <button class="chip" data-act="toggle-sfx" id="t-sfx">Sound: On</button>
+        </div>
+        <p class="hint" id="lan-hint"></p>
+      </div>
+    </section>
+
+    <!-- SETUP (local + LAN host) -->
+    <section id="screen-setup" class="screen">
+      <div class="panel wide">
+        <h2 id="setup-title">Match Setup</h2>
+        <div id="lan-panel" class="lan-panel hidden"></div>
+        <h3>Mode</h3>
+        <div class="modes" id="mode-list"></div>
+        <h3>Players</h3>
+        <div id="seat-list" class="seat-list"></div>
+        <h3>Options</h3>
+        <div class="options">
+          <div class="opt">
+            <span class="opt-label">Lives <b id="lives-val">5</b></span>
+            <input type="range" id="opt-lives" min="1" max="10" step="1">
+          </div>
+          <div class="opt">
+            <span class="opt-label">Power-ups</span>
+            <div class="seg" id="opt-power">
+              <button data-v="off">Off</button><button data-v="normal">Normal</button><button data-v="lots">Lots</button>
+            </div>
+          </div>
+          <div class="opt">
+            <span class="opt-label">Obstacles</span>
+            <div class="seg" id="opt-obst">
+              <button data-v="false">Off</button><button data-v="true">On</button>
+            </div>
+          </div>
+        </div>
+        <p class="error" id="setup-error"></p>
+        <div class="row end">
+          <button class="btn" data-act="setup-back">Back</button>
+          <button class="btn primary" data-act="start">Start Match</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOIN (LAN client) -->
+    <section id="screen-join" class="screen">
+      <div class="panel">
+        <h2>Join LAN game</h2>
+        <label class="field">Your name
+          <input type="text" id="join-name" maxlength="12" autocomplete="off" spellcheck="false">
+        </label>
+        <p class="status" id="join-status"></p>
+        <div class="row end">
+          <button class="btn" data-act="join-back">Back</button>
+          <button class="btn primary" data-act="join-go">Join</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOBBY (LAN client waiting) -->
+    <section id="screen-lobby" class="screen">
+      <div class="panel">
+        <h2>Lobby</h2>
+        <p class="status" id="lobby-you"></p>
+        <div id="lobby-seats" class="lobby-seats"></div>
+        <p class="hint">Waiting for the host to start the match…</p>
+        <p class="hint">Controls: <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd>, or drag with mouse / finger. Your paddle is always at the bottom of your screen.</p>
+        <div class="row end">
+          <button class="btn" data-act="leave">Leave</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSE -->
+    <section id="screen-pause" class="screen dim">
+      <div class="panel narrow">
+        <h2>Paused</h2>
+        <nav class="menu">
+          <button class="btn primary" data-act="resume">Resume</button>
+          <button class="btn" data-act="restart">Restart match</button>
+          <button class="btn" data-act="toggle-music" id="p-music">Music: On</button>
+          <button class="btn" data-act="toggle-sfx" id="p-sfx">Sound: On</button>
+          <button class="btn" data-act="quit">Quit to menu</button>
+        </nav>
+      </div>
+    </section>
+
+    <!-- GAME OVER -->
+    <section id="screen-over" class="screen dim">
+      <div class="panel">
+        <h2 id="over-title">WINNER</h2>
+        <p class="status" id="over-sub"></p>
+        <table class="table" id="over-table"></table>
+        <p class="status" id="over-extra"></p>
+        <div class="row end" id="over-buttons">
+          <button class="btn" data-act="menu">Main menu</button>
+          <button class="btn" data-act="to-setup">Change setup</button>
+          <button class="btn primary" data-act="rematch">Rematch</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MESSAGE (generic) -->
+    <section id="screen-message" class="screen dim">
+      <div class="panel narrow">
+        <h2 id="msg-title"></h2>
+        <p class="status" id="msg-text"></p>
+        <div class="row end" id="msg-buttons"></div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section id="screen-stats" class="screen">
+      <div class="panel wide">
+        <h2>Stats &amp; Records</h2>
+        <div id="stats-body"></div>
+        <div class="row end">
+          <button class="btn danger" data-act="stats-reset">Reset stats</button>
+          <button class="btn primary" data-act="back">Back</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- HELP -->
+    <section id="screen-help" class="screen">
+      <div class="panel wide">
+        <h2>How to play</h2>
+        <div id="help-body"></div>
+        <div class="row end">
+          <button class="btn primary" data-act="back">Back</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <button id="btn-pause" class="pause-btn hidden" data-act="pause" aria-label="Pause">❚❚</button>
+
+  <script src="js/core.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
