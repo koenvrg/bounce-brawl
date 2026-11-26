@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#05010d">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,7 +15,7 @@
 
   <div id="ui">
     <!-- TITLE -->
-    <section id="screen-title" class="screen">
+    <section id="screen-title" class="screen active">
       <div class="title-wrap">
         <h1 class="logo"><span class="l1">BOUNCE</span><span class="l2">BRAWL</span></h1>
         <p class="tagline">Up to 4 players. One arena. Last paddle standing.</p>
@@ -163,6 +163,18 @@
 
   <button id="btn-pause" class="pause-btn hidden" data-act="pause" aria-label="Pause">❚❚</button>
 
+  <script>
+    // Show script errors on screen (handy on phones, where there is no console).
+    window.addEventListener('error', function (e) {
+      var d = document.getElementById('bb-err');
+      if (!d) {
+        d = document.createElement('div'); d.id = 'bb-err';
+        d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;padding:10px;background:#300;color:#fff;font:13px monospace;white-space:pre-wrap;border:1px solid #f44';
+        document.body.appendChild(d);
+      }
+      d.textContent += 'Error: ' + e.message + ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' + String.fromCharCode(10);
+    });
+  </script>
   <script src="js/core.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/audio.js"></script>
