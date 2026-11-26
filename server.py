@@ -5,7 +5,10 @@ Serves the game files over HTTP and relays WebSocket messages between the
 host (the PC that runs the match) and the players on other computers.
 Standard library only - no installs needed.
 
-Usage:  python server.py [port] [--no-browser]
+Usage:  python server.py [port] [--no-browser] [--online]
+
+--online also opens a free Cloudflare quick tunnel (needs cloudflared) and
+prints a public https link, so friends on any network can join.
 """
 import asyncio
 import base64
@@ -13,6 +16,8 @@ import hashlib
 import json
 import mimetypes
 import os
+import re
+import shutil
 import socket
 import struct
 import sys
@@ -23,6 +28,8 @@ ROOT = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 PORT = int(ARGS[0]) if ARGS else 8080
 OPEN_BROWSER = '--no-browser' not in sys.argv
+ONLINE = '--online' in sys.argv
+PUBLIC_URL = None  # set once the Cloudflare tunnel is up
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 MAX_MSG = 1 << 20
 TYPES = {
@@ -274,7 +281,8 @@ async def handle(reader, writer):
             return
         head_only = method == 'HEAD'
         if path == '/info':
-            body = json.dumps({'urls': [f'http://{ip}:{PORT}' for ip in lan_ips()], 'port': PORT}).encode()
+            urls = ([PUBLIC_URL] if PUBLIC_URL else []) + [f'http://{ip}:{PORT}' for ip in lan_ips()]
+            body = json.dumps({'urls': urls, 'public': PUBLIC_URL, 'port': PORT}).encode()
             await respond(writer, '200 OK', body, 'application/json', head_only)
             return
         if path.endswith('/'):
@@ -300,6 +308,54 @@ async def handle(reader, writer):
                 pass
 
 
+def find_cloudflared():
+    found = shutil.which('cloudflared')
+    if found:
+        return found
+    for base in (os.environ.get('ProgramFiles(x86)'), os.environ.get('ProgramFiles')):
+        if base:
+            cand = os.path.join(base, 'cloudflared', 'cloudflared.exe')
+            if os.path.isfile(cand):
+                return cand
+    return None
+
+
+async def start_tunnel():
+    """Start a Cloudflare quick tunnel and wait (max ~30 s) for its public URL."""
+    global PUBLIC_URL
+    exe = find_cloudflared()
+    if not exe:
+        print('   cloudflared not found - online link unavailable.')
+        print('   Install it with:  winget install Cloudflare.cloudflared')
+        return None
+    proc = await asyncio.create_subprocess_exec(
+        exe, 'tunnel', '--no-autoupdate', '--url', f'http://localhost:{PORT}',
+        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+    pattern = re.compile(r'https://[a-z0-9-]+\.trycloudflare\.com')
+
+    async def read_url():
+        global PUBLIC_URL
+        while True:
+            line = await proc.stderr.readline()
+            if not line:
+                return
+            m = pattern.search(line.decode('utf-8', 'replace'))
+            if m and not PUBLIC_URL:
+                PUBLIC_URL = m.group(0)
+                break
+        while await proc.stderr.readline():  # keep draining so the pipe never fills
+            pass
+
+    reader = asyncio.ensure_future(read_url())
+    for _ in range(300):
+        if PUBLIC_URL or reader.done():
+            break
+        await asyncio.sleep(0.1)
+    if not PUBLIC_URL:
+        print('   Could not create the online link (no internet?). LAN still works.')
+    return proc
+
+
 async def main():
     try:
         server = await asyncio.start_server(handle, '0.0.0.0', PORT)
@@ -317,6 +373,15 @@ async def main():
         print(f'   Friends open:    http://{ip}:{PORT}')
     if not ips:
         print('   (No LAN address found - are you connected to a network?)')
+    tunnel = None
+    if ONLINE:
+        print()
+        print('   Creating online link...')
+        tunnel = await start_tunnel()
+        if PUBLIC_URL:
+            print()
+            print(f'   ONLINE LINK:     {PUBLIC_URL}')
+            print('   Send this link to friends - it works from any network.')
     print()
     print('   1. On this PC click "Host LAN game".')
     print('   2. Friends open the address above and click "Join LAN game".')
@@ -328,8 +393,12 @@ async def main():
             webbrowser.open(f'http://localhost:{PORT}')
         except Exception:
             pass
-    async with server:
-        await server.serve_forever()
+    try:
+        async with server:
+            await server.serve_forever()
+    finally:
+        if tunnel and tunnel.returncode is None:
+            tunnel.terminate()
 
 
 if __name__ == '__main__':
