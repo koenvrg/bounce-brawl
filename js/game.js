@@ -42,6 +42,7 @@
       this.effects = new BB.Effects(!this.demo);
       this.modeKey = BB.MODES[cfg.mode] ? cfg.mode : 'classic';
       this.mode = BB.MODES[this.modeKey];
+      this.maxSpeed = this.mode.max || BB.MAX_SPEED;
       this.startLives = this.mode.lives || BB.clamp((cfg.lives | 0) || 5, 1, 10);
       this.powerMode = this.mode.powerups || cfg.powerups || 'normal';
       this.obstaclesOn = !!(this.mode.obstacles || cfg.obstacles);
@@ -207,13 +208,15 @@
             s.pos += v * dt;
           } else {
             let input, mul = 1;
-            if (ctl) input = BB.clamp(ctl.input || 0, -1, 1);
-            else {
+            if (ctl) {
+              input = BB.clamp(ctl.input || 0, -1, 1) * rev;
+            } else {
+              // CPUs can't "un-reverse" like a human would, so instead of inverting
+              // their input (which pins them in a corner) they get slow and sloppy.
               const lvl = BB.AI_LEVELS[s.type] || BB.AI_LEVELS.hard;
               input = this.aiInput(s, dt, lvl);
-              mul = lvl.speed;
+              mul = lvl.speed * (rev < 0 ? 0.55 : 1);
             }
-            input *= rev;
             const tv = input * BB.PADDLE_SPEED * mul;
             s.vel += (tv - s.vel) * Math.min(1, dt * 20);
             s.pos += s.vel * dt;
@@ -272,6 +275,7 @@
       }
       let err = lvl.err * (0.5 + best.speed / 700);
       if (best.ghost > 0) err *= 2.5;
+      if (s.fx.reverse > 0) err *= 2.2;
       p += BB.rand(-err, err);
       p += BB.rand(-1, 1) * s.len * lvl.aimSpread;
       return p;
@@ -458,7 +462,7 @@
         const vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
           b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
-          b.speed = Math.min(BB.MAX_SPEED, Math.max(b.speed * 1.05, this.mode.base));
+          b.speed = Math.min(this.maxSpeed, Math.max(b.speed * 1.05, this.mode.base));
           u.flash = 1;
           this.fixAngle(b);
           this.snd('bumper');
@@ -533,12 +537,12 @@
       const axX = i.axis === 'x' ? 1 : 0, axY = i.axis === 'y' ? 1 : 0;
       const dx = i.nx * Math.cos(ang) + axX * Math.sin(ang);
       const dy = i.ny * Math.cos(ang) + axY * Math.sin(ang);
-      b.speed = Math.min(BB.MAX_SPEED, b.speed * this.mode.ramp);
+      b.speed = Math.min(this.maxSpeed, b.speed * this.mode.ramp);
       b.vx = dx * b.speed; b.vy = dy * b.speed;
       const cross = i.nx * axY - i.ny * axX;
       b.spin = spinFromPaddle ? BB.clamp((s.vel / BB.PADDLE_SPEED) * 0.9 * cross, -0.9, 0.9) : 0;
       this.fixAngle(b);
-      const sn = (b.speed - this.mode.base) / (BB.MAX_SPEED - this.mode.base);
+      const sn = (b.speed - this.mode.base) / (this.maxSpeed - this.mode.base);
       this.snd('hit', BB.clamp(sn, 0, 1));
       this.burst(b.x, b.y, s.color, 12, 280, 3, 0.45);
       this.emit({ k: 'shake', v: 2 + sn * 3 });
@@ -678,7 +682,7 @@
         case 'big': b.big = 10; b.tiny = 0; break;
         case 'tiny': b.tiny = 10; b.big = 0; break;
         case 'ghost': b.ghost = 4.5; break;
-        case 'fast': b.speed = Math.min(BB.MAX_SPEED, b.speed * 1.4); break;
+        case 'fast': b.speed = Math.min(this.maxSpeed, b.speed * 1.4); break;
         case 'slow': b.speed = Math.max(this.mode.base * 0.75, b.speed * 0.6); break;
         case 'wide': s.fx.wide = 12; delete s.fx.short; break;
         case 'sticky': s.fx.sticky = 12; break;

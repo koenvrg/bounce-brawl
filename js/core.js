@@ -70,7 +70,7 @@ window.BB = window.BB || {};
     classic: { name: 'Classic', balls: 1, base: 360, ramp: 1.04, desc: 'One ball, lives, last one standing wins.' },
     twoball: { name: 'Two-Ball', balls: 2, base: 340, ramp: 1.035, desc: 'Two balls in play at all times.' },
     sudden: { name: 'Sudden Death', balls: 1, base: 430, ramp: 1.07, lives: 1, desc: 'One life each. The ball gets fast quickly.' },
-    chaos: { name: 'Chaos', balls: 1, base: 370, ramp: 1.045, powerups: 'lots', obstacles: true, shuffle: true, desc: 'Power-ups everywhere. The board changes after every goal.' },
+    chaos: { name: 'Chaos', balls: 1, base: 480, ramp: 1.07, max: 1450, powerups: 'lots', obstacles: true, shuffle: true, desc: 'Fast ball that speeds up quickly, power-ups everywhere, and the board changes after every goal.' },
   };
 
   BB.CAT_COLORS = { ball: '#00f0ff', paddle: '#39ff14', sabotage: '#ff3b6b', defense: '#ffb800' };
