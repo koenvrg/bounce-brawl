@@ -19,7 +19,7 @@ import sys
 import webbrowser
 from urllib.parse import unquote, urlparse
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 PORT = int(ARGS[0]) if ARGS else 8080
 OPEN_BROWSER = '--no-browser' not in sys.argv
@@ -282,7 +282,7 @@ async def handle(reader, writer):
         rel = path.lstrip('/')
         full = os.path.realpath(os.path.join(ROOT, rel))
         hidden = any(part.startswith('.') for part in rel.split('/'))
-        if hidden or not full.startswith(ROOT + os.sep) or not os.path.isfile(full):
+        if hidden or not os.path.normcase(full).startswith(os.path.normcase(ROOT + os.sep)) or not os.path.isfile(full):
             await respond(writer, '404 Not Found', b'Not found', head_only=head_only)
             return
         ext = os.path.splitext(full)[1].lower()
