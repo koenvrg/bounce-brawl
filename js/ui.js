@@ -211,11 +211,16 @@
     el.classList.remove('hidden');
     const H = BB.Host;
     if (!H.active) { el.innerHTML = '<div class="muted">Connecting to the LAN server…</div>'; return; }
-    const urls = H.info && H.info.urls && H.info.urls.length ? H.info.urls : null;
+    const pub = H.info && H.info.public;
+    const lan = H.info && H.info.urls ? H.info.urls.filter((u) => u !== pub) : [];
     const peers = [...H.peers.values()];
     el.innerHTML =
-      '<div class="muted">Friends on the same Wi-Fi / network open this in their browser and click <b>Join LAN game</b>:</div>' +
-      `<div class="urls">${urls ? urls.map(esc).join('<br>') : 'http://&lt;this-PC-IP&gt;:' + esc(location.port || '8080')}</div>` +
+      (pub
+        ? '<div class="muted">Friends anywhere (any network) open this link and click <b>Join LAN game</b>:</div>' +
+          `<div class="urls">${esc(pub)}</div>` +
+          '<div class="muted" style="margin-top:6px">Or on the same Wi-Fi:</div>'
+        : '<div class="muted">Friends on the same Wi-Fi / network open this in their browser and click <b>Join LAN game</b>:</div>') +
+      `<div class="urls">${lan.length ? lan.map(esc).join('<br>') : 'http://&lt;this-PC-IP&gt;:' + esc(location.port || '8080')}</div>` +
       `<div class="muted" style="margin-top:8px">Connected players (${peers.length}): ${peers.length ? peers.map((p) => '<b>' + esc(p.name) + '</b>').join(', ') : 'none yet'}</div>` +
       '<div class="muted">New players take a free or CPU seat automatically. Use the seat menus to move them.</div>';
   }

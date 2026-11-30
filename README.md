@@ -32,6 +32,16 @@ Friends steer with `←` `→` / `A` `D` or the mouse, and always see their own 
 If Windows asks about the firewall the first time, allow access on **Private networks**.
 To use another port: `python server.py 9000`.
 
+## Play online (friends on any network)
+
+If friends can't reach your PC over the LAN (a different network, a guest Wi-Fi, a VPN, or a firewall), double-click `start-online.bat` instead.
+It also opens a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), which gives a public link like `https://some-random-words.trycloudflare.com`.
+The link is shown in the server window and in the host lobby. Friends open it and click **Join LAN game**.
+
+- This needs `cloudflared`, a one-time install: `winget install Cloudflare.cloudflared`.
+- The link is different every time you start the server, and only works while the server window is open.
+- Anyone with the link can open the game, so only share it with the people you want to play with.
+
 ## Modes
 
 - **Classic**: one ball, lives, last one standing.
