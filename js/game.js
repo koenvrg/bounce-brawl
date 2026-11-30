@@ -55,6 +55,7 @@
       this.startLives = this.mode.lives || BB.clamp((cfg.lives | 0) || 5, 1, 10);
       this.powerMode = this.powerList.length ? this.mode.powerups || cfg.powerups || 'normal' : 'off';
       this.obstaclesOn = !!(this.mode.obstacles || cfg.obstacles);
+      this.lifesteal = !!cfg.lifesteal;
 
       this.seats = BB.SEAT_INFO.map((info, i) => {
         const sc = (cfg.seats && cfg.seats[i]) || { type: 'off' };
@@ -607,7 +608,22 @@
       const tx = gx + i.nx * 90, ty = gy + i.ny * 90;
       if (s.lives <= 0) this.eliminate(s);
       else this.text(tx, ty, '-1', s.color, 40);
+      if (this.lifesteal) this.stealLife(b, s);
       if (this.state === 'play' && this.mode.shuffle && this.obstaclesOn) this.loadLayout();
+    }
+
+    // Lifesteal: the player who last hit the ball takes the life. Nobody gets it
+    // for a ball straight from the serve, an own goal, or a thief who's out.
+    stealLife(b, victim) {
+      if (b.lastHit == null || b.lastHit === victim.id) return;
+      const t = this.seats[b.lastHit];
+      if (!t || !t.alive) return;
+      t.lives++;
+      const [ax, ay, bx, by] = this.paddleSeg(t);
+      const x = (ax + bx) / 2 + t.info.nx * 70, y = (ay + by) / 2 + t.info.ny * 70;
+      this.burst(x, y, t.color, 20, 260, 3, 0.6);
+      this.text(x, y, '+1', t.color, 40);
+      this.snd('pickup');
     }
 
     eliminate(s) {

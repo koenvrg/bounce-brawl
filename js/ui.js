@@ -18,6 +18,7 @@
       if (s.lives >= 1 && s.lives <= 10) d.lives = s.lives | 0;
       if (['off', 'normal', 'lots'].includes(s.powerups)) d.powerups = s.powerups;
       if (typeof s.obstacles === 'boolean') d.obstacles = s.obstacles;
+      if (typeof s.lifesteal === 'boolean') d.lifesteal = s.lifesteal;
       d.tune = BB.cleanTune(s.tune);
       if (Array.isArray(s.powerList)) d.powerList = BB.cleanPowerList(s.powerList);
       if (Array.isArray(s.seats)) {
@@ -193,6 +194,7 @@
 
     setSeg('opt-power', mode.powerups || cfg.powerups, !!mode.powerups, (v) => { cfg.powerups = v; });
     setSeg('opt-obst', String(mode.obstacles || cfg.obstacles), !!mode.obstacles, (v) => { cfg.obstacles = v === 'true'; });
+    setSeg('opt-steal', String(!!cfg.lifesteal), false, (v) => { cfg.lifesteal = v === 'true'; });
 
     renderTune();
     renderPowerList();
@@ -267,6 +269,7 @@
     const parts = BB.TUNE.filter((d) => t[d.key] !== 100).map((d) => `${d.label} ${BB.tuneText(d, t[d.key])}`);
     const n = BB.cleanPowerList(cfg.powerList).length, total = Object.keys(BB.POWERUPS).length;
     if (n < total) parts.push(n ? `${n}/${total} power-ups` : 'no power-ups');
+    if (cfg.lifesteal) parts.push('Lifesteal');
     return parts.join(' · ');
   }
 
@@ -526,7 +529,7 @@
   function renderHelp() {
     const k = (s) => `<kbd>${esc(s)}</kbd>`;
     let html = '<h3>Goal</h3><p>Each player guards one side of the arena. Let the ball past your paddle and you lose a life. ' +
-      'At zero lives your side turns into a wall. The last player standing wins. Hitting the ball near the end of your paddle sends it at a sharper angle, and moving while you hit adds curve.</p>';
+      'At zero lives your side turns into a wall. The last player standing wins. With <b>Lifesteal</b> on, the lost life goes to whoever hit the ball last (nobody gets it if it came straight from the serve, or if it was an own goal). Hitting the ball near the end of your paddle sends it at a sharper angle, and moving while you hit adds curve.</p>';
     html += '<h3>Controls (one keyboard)</h3><table class="table"><tr><th>Seat</th><th>Keys</th></tr>' +
       BB.SEAT_INFO.map((i) => `<tr><td>${esc(i.label)}</td><td>${k(i.keyLabels[0])} ${k(i.keyLabels[1])}</td></tr>`).join('') +
       '</table><p>Mouse / touch: press and drag on your side of the arena. ' + k('Esc') + ' or ' + k('P') + ' pause · ' + k('M') + ' music on/off.</p>';
