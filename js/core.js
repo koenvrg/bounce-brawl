@@ -171,6 +171,7 @@ window.BB = window.BB || {};
     powerups: 'normal',
     obstacles: true,
     lifesteal: false,
+    ownGoal2: false,
     tune: BB.defaultTune(),
     powerList: Object.keys(BB.POWERUPS),
     seats: [

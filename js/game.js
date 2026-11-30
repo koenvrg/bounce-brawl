@@ -56,6 +56,7 @@
       this.powerMode = this.powerList.length ? this.mode.powerups || cfg.powerups || 'normal' : 'off';
       this.obstaclesOn = !!(this.mode.obstacles || cfg.obstacles);
       this.lifesteal = !!cfg.lifesteal;
+      this.ownGoalLives = this.lifesteal && cfg.ownGoal2 ? 2 : 1; // lives lost to an own goal
 
       this.seats = BB.SEAT_INFO.map((info, i) => {
         const sc = (cfg.seats && cfg.seats[i]) || { type: 'off' };
@@ -599,7 +600,8 @@
       this.burst(gx, gy, s.color, 50, 520, 4, 0.9);
       this.ring(gx, gy, s.color, 700, 0.6, 6);
       if (this.state !== 'play') return;
-      s.lives--;
+      const lost = b.lastHit === s.id ? this.ownGoalLives : 1;
+      s.lives -= lost;
       s.stats.conceded++;
       this.rally = 0;
       this.emit({ k: 'shake', v: 14 });
@@ -607,7 +609,7 @@
       this.snd('goal');
       const tx = gx + i.nx * 90, ty = gy + i.ny * 90;
       if (s.lives <= 0) this.eliminate(s);
-      else this.text(tx, ty, '-1', s.color, 40);
+      else this.text(tx, ty, '-' + lost, s.color, 40);
       if (this.lifesteal) this.stealLife(b, s);
       if (this.state === 'play' && this.mode.shuffle && this.obstaclesOn) this.loadLayout();
     }
@@ -761,7 +763,7 @@
         case 'gravity':
           if (others.length) this.gravity = { seat: BB.pick(others).id, t: 6, from: s.id };
           break;
-        case 'life': s.lives = Math.min(s.lives + 1, 10); break;
+        case 'life': if (s.lives < 10) s.lives++; break; // never lowers lives gained by lifesteal
       }
     }
 
