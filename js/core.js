@@ -133,12 +133,16 @@ window.BB = window.BB || {};
   // Host-tunable match settings, as percentages of the mode's normal value (100 = default).
   BB.TUNE = [
     { key: 'ballSpeed',   label: 'Ball start speed',     min: 50, max: 250, step: 10 },
-    { key: 'maxSpeed',    label: 'Max ball speed',       min: 50, max: 250, step: 10 },
+    { key: 'maxSpeed',    label: 'Max ball speed',       min: 50, max: 260, step: 10, inf: true }, // 260 = no limit
     { key: 'accel',       label: 'Speed-up per hit',     min: 0,  max: 300, step: 25 },
-    { key: 'paddleSize',  label: 'Paddle size',          min: 50, max: 250, step: 10 },
+    { key: 'paddleSize',  label: 'Paddle size',          min: 50, max: 400, step: 10 },
     { key: 'paddleSpeed', label: 'Paddle speed',         min: 50, max: 200, step: 10 },
-    { key: 'ballSize',    label: 'Ball size',            min: 50, max: 250, step: 10 },
+    { key: 'ballSize',    label: 'Ball size',            min: 50, max: 500, step: 10 },
   ];
+  // Display text for a tune value ('Off' for no speed-up, '∞' for no speed limit).
+  BB.tuneText = (d, v) => (d.inf && v >= d.max ? '∞' : d.key === 'accel' && v === 0 ? 'Off' : v + '%');
+  // "No limit" still has a safety cap so the physics keeps up (a ball this fast crosses the arena in 0.05 s).
+  BB.SPEED_CAP = 20000;
   BB.defaultTune = () => {
     const t = {};
     for (const d of BB.TUNE) t[d.key] = 100;

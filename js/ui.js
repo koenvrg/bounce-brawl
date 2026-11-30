@@ -214,7 +214,7 @@
       const val = document.createElement('b');
       const show = () => {
         const v = cfg.tune[d.key];
-        val.textContent = d.key === 'accel' && v === 0 ? 'Off' : v + '%';
+        val.textContent = BB.tuneText(d, v);
         val.classList.toggle('changed', v !== 100);
       };
       label.append(d.label + ' ', val);
@@ -264,7 +264,7 @@
   // Short text of the changed custom rules, for the LAN lobby.
   function tuneSummary(cfg) {
     const t = BB.cleanTune(cfg.tune);
-    const parts = BB.TUNE.filter((d) => t[d.key] !== 100).map((d) => `${d.label} ${d.key === 'accel' && !t[d.key] ? 'Off' : t[d.key] + '%'}`);
+    const parts = BB.TUNE.filter((d) => t[d.key] !== 100).map((d) => `${d.label} ${BB.tuneText(d, t[d.key])}`);
     const n = BB.cleanPowerList(cfg.powerList).length, total = Object.keys(BB.POWERUPS).length;
     if (n < total) parts.push(n ? `${n}/${total} power-ups` : 'no power-ups');
     return parts.join(' · ');

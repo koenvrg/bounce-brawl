@@ -45,7 +45,8 @@
       // Host-tuned settings (percentages) applied on top of the mode's values.
       const tune = BB.cleanTune(cfg.tune);
       this.base = this.mode.base * tune.ballSpeed / 100;
-      this.maxSpeed = Math.max(this.base, (this.mode.max || BB.MAX_SPEED) * tune.maxSpeed / 100);
+      const tm = BB.TUNE.find((d) => d.key === 'maxSpeed');
+      this.maxSpeed = tune.maxSpeed >= tm.max ? BB.SPEED_CAP : Math.max(this.base, (this.mode.max || BB.MAX_SPEED) * tune.maxSpeed / 100);
       this.ramp = 1 + (this.mode.ramp - 1) * tune.accel / 100;
       this.paddleLen = BB.PADDLE_LEN * tune.paddleSize / 100;
       this.paddleSpeed = BB.PADDLE_SPEED * tune.paddleSpeed / 100;
@@ -195,7 +196,8 @@
       for (const s of this.seats) {
         s.hitFlash = Math.max(0, s.hitFlash - dt * 4);
         if (!s.alive) continue;
-        const target = this.paddleLen * (s.fx.wide > 0 ? 1.6 : 1) * (s.fx.short > 0 ? 0.6 : 1);
+        // Never longer than the side between the corner deflectors.
+        const target = Math.min(BB.A - 2 * BB.CORNER, this.paddleLen * (s.fx.wide > 0 ? 1.6 : 1) * (s.fx.short > 0 ? 0.6 : 1));
         s.len += (target - s.len) * Math.min(1, dt * 10);
         const [lo, hi] = this.paddleBounds(s);
 
@@ -335,7 +337,7 @@
         if (b.big > 0) b.big -= dt;
         if (b.tiny > 0) b.tiny -= dt;
         if (b.ghost > 0) b.ghost -= dt;
-        const rt = this.ballR * (b.big > 0 ? 22 / 12 : b.tiny > 0 ? 7 / 12 : 1);
+        const rt = Math.min(110, this.ballR * (b.big > 0 ? 22 / 12 : b.tiny > 0 ? 7 / 12 : 1));
         b.r += (rt - b.r) * Math.min(1, dt * 8);
 
         if (b.spawnT > 0) {
@@ -550,7 +552,7 @@
       const cross = i.nx * axY - i.ny * axX;
       b.spin = spinFromPaddle ? BB.clamp((s.vel / this.paddleSpeed) * 0.9 * cross, -0.9, 0.9) : 0;
       this.fixAngle(b);
-      const sn = (b.speed - this.base) / Math.max(1, this.maxSpeed - this.base);
+      const sn = BB.clamp((b.speed - this.base) / Math.max(1, Math.min(this.maxSpeed, this.mode.max || BB.MAX_SPEED) - this.base), 0, 1);
       this.snd('hit', BB.clamp(sn, 0, 1));
       this.burst(b.x, b.y, s.color, 12, 280, 3, 0.45);
       this.emit({ k: 'shake', v: 2 + sn * 3 });
