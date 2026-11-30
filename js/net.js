@@ -25,6 +25,9 @@
     close() { try { this.ws.close(); } catch (e) { /* ignore */ } }
   }
 
+  const SNAPSHOT_DT = 1 / 30; // host -> client state rate
+  const MAX_CPU_DELAY = 1;     // seconds; keeps CPUs playable on terrible connections
+
   // ---------------------------------------------------------------- host
   const Host = {
     conn: null,
@@ -34,6 +37,7 @@
     info: null,       // { urls: [...] }
     listener: null,
     sendTimer: 0,
+    pingTimer: null,
 
     get active() { return !!(this.conn && this.ok); },
 
@@ -41,6 +45,10 @@
       this.stop();
       this.listener = listener;
       this.error = null;
+      // Measure each player's round trip (host -> relay -> player -> relay -> host).
+      this.pingTimer = setInterval(() => {
+        if (this.active && this.peers.size) this.broadcast({ t: 'ping', k: performance.now() });
+      }, 1000);
       this.conn = new Conn({ t: 'hello', role: 'host' }, (m) => this.onMsg(m), () => {
         const was = this.ok;
         this.conn = null;
@@ -52,6 +60,7 @@
     },
 
     stop() {
+      if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
       if (this.conn) { const c = this.conn; this.conn = null; c.close(); }
       this.ok = false;
       this.peers.clear();
@@ -77,7 +86,14 @@
     },
 
     onPeer(id, m) {
-      if (m.t === 'input') {
+      if (m.t === 'pong') {
+        const p = this.peers.get(id);
+        const rtt = performance.now() - Number(m.k);
+        if (!p || !(rtt >= 0 && rtt < 5000)) return;
+        // smooth out jitter so the CPUs' delay doesn't jump around
+        p.rtt = p.rtt == null ? rtt : p.rtt * 0.7 + rtt * 0.3;
+        this.emit('ping', id);
+      } else if (m.t === 'input') {
         const g = BB.App && BB.App.game;
         if (!g) return;
         const s = g.seats.find((x) => x.peer === id && x.type === 'remote');
@@ -90,11 +106,30 @@
     send(to, m) { if (this.conn) this.conn.send({ t: 'send', to, m }); },
     broadcast(m) { this.send('all', m); },
 
+    // Average lag of the real players in these seats, in seconds. Local players
+    // count as 0; a LAN player's lag is their round trip plus the client's
+    // one-snapshot interpolation buffer. CPUs use this as their input delay
+    // so they don't out-react everybody when the host is far away.
+    cpuDelay(seats) {
+      let sum = 0, n = 0;
+      for (const s of seats) {
+        if (s.alive === false) continue;
+        if (s.type === 'human') { n++; continue; }
+        if (s.type !== 'remote') continue;
+        const p = this.peers.get(s.peer);
+        if (!p || p.rtt == null) continue; // not measured yet
+        sum += p.rtt / 1000 + SNAPSHOT_DT;
+        n++;
+      }
+      return n ? Math.min(MAX_CPU_DELAY, sum / n) : 0;
+    },
+
     // called every frame by the app while hosting a match
     tick(game, dt) {
+      game.aiDelay = this.cpuDelay(game.seats);
       this.sendTimer -= dt;
       if (this.sendTimer > 0) return;
-      this.sendTimer = 1 / 30;
+      this.sendTimer = SNAPSHOT_DT;
       this.broadcast({ t: 'state', s: game.snapshot(), ev: game.outbox });
       game.outbox = [];
     },
@@ -239,6 +274,7 @@
       switch (m.t) {
         case 'welcome': this.id = m.id; this.emit('welcome'); break;
         case 'error': this.error = m.msg; break;
+        case 'ping': if (this.conn) this.conn.send({ t: 'pong', k: m.k }); break;
         case 'host-left': this.view = null; this.emit('hostleft'); break;
         case 'lobby': this.lobby = m; this.view = null; this.emit('lobby'); break;
         case 'state': {

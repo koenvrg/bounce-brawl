@@ -288,6 +288,9 @@
     const pub = H.info && H.info.public;
     const lan = H.info && H.info.urls ? H.info.urls.filter((u) => u !== pub) : [];
     const peers = [...H.peers.values()];
+    const ms = (v) => Math.round(v) + ' ms';
+    const cpuSeats = App.cfg.seats.some((s) => BB.AI_LEVELS[s.type]);
+    const delay = H.cpuDelay(App.cfg.seats);
     el.innerHTML =
       (pub
         ? '<div class="muted">Friends anywhere (any network) open this link and click <b>Join LAN game</b>:</div>' +
@@ -295,7 +298,8 @@
           '<div class="muted" style="margin-top:6px">Or on the same Wi-Fi:</div>'
         : '<div class="muted">Friends on the same Wi-Fi / network open this in their browser and click <b>Join LAN game</b>:</div>') +
       `<div class="urls">${lan.length ? lan.map(esc).join('<br>') : 'http://&lt;this-PC-IP&gt;:' + esc(location.port || '8080')}</div>` +
-      `<div class="muted" style="margin-top:8px">Connected players (${peers.length}): ${peers.length ? peers.map((p) => '<b>' + esc(p.name) + '</b>').join(', ') : 'none yet'}</div>` +
+      `<div class="muted" style="margin-top:8px">Connected players (${peers.length}): ${peers.length ? peers.map((p) => '<b>' + esc(p.name) + '</b>' + (p.rtt != null ? ' (' + ms(p.rtt) + ')' : '')).join(', ') : 'none yet'}</div>` +
+      (cpuSeats && peers.length ? `<div class="muted">CPU input delay (average player lag): <b>${ms(delay * 1000)}</b></div>` : '') +
       '<div class="muted">New players take a free or CPU seat automatically. Use the seat menus to move them.</div>';
   }
 
@@ -318,6 +322,7 @@
 
   function hostListener(ev, arg) {
     if (App.mode !== 'host') return;
+    if (ev === 'ping') { if (App.screen === 'setup' && !App.game) renderLan(); return; }
     const cfg = App.cfg;
     if (ev === 'join') {
       if (!App.game) {

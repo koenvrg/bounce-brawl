@@ -78,6 +78,9 @@
       this.obsTime = 0;
       this.gravity = null;
       this.time = 0;
+      this.clock = 0;      // real (unscaled) seconds, for the CPUs' input delay
+      this.aiDelay = 0;    // seconds; set by the LAN host to the players' average lag
+      this.ballHist = [];  // [{ t, balls }] recent ball states the CPUs can "see"
       this.timeScale = 1;
       this.slowmoT = 0;
       this.rally = 0;
@@ -143,6 +146,8 @@
       }
       const dt = dtReal * this.timeScale;
       this.time += dt;
+      this.clock += dtReal;
+      this.recordBalls();
       this.effects.update(dt);
       this.obsTime += dt;
       BB.updateObstacles(this.obs, this.obsTime, dt);
@@ -255,12 +260,40 @@
       return BB.clamp(diff / 45, -1, 1);
     }
 
+    // Keep a short history of ball states so CPUs can react with the same delay
+    // as the (networked) human players.
+    recordBalls() {
+      const h = this.ballHist;
+      if (!(this.aiDelay > 0)) { h.length = 0; return; }
+      h.push({
+        t: this.clock,
+        balls: this.balls.map((b) => ({
+          x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, speed: b.speed, ghost: b.ghost, spawnT: b.spawnT, stuck: b.stuck,
+        })),
+      });
+      const keepFrom = this.clock - this.aiDelay - 0.25;
+      let drop = 0;
+      while (drop < h.length - 1 && h[drop + 1].t <= keepFrom) drop++;
+      if (drop) h.splice(0, drop);
+    }
+
+    // The balls as the CPUs perceive them: aiDelay seconds in the past.
+    aiBalls() {
+      const h = this.ballHist;
+      if (!(this.aiDelay > 0) || !h.length) return this.balls;
+      const want = this.clock - this.aiDelay;
+      let e = h[0];
+      for (let i = h.length - 1; i >= 0; i--) if (h[i].t <= want) { e = h[i]; break; }
+      return e.balls;
+    }
+
     aiTarget(s, lvl) {
+      const balls = this.aiBalls();
       const inf = s.info;
       const ax = (b) => (inf.axis === 'x' ? b.x : b.y);
       const av = (b) => (inf.axis === 'x' ? b.vx : b.vy);
       let best = null, bestT = Infinity;
-      for (const b of this.balls) {
+      for (const b of balls) {
         if (b.spawnT > 0 || b.stuck) continue;
         const vn = b.vx * inf.nx + b.vy * inf.ny;
         if (vn >= -1) continue; // not moving toward this goal
@@ -270,7 +303,7 @@
         if (t < bestT) { bestT = t; best = b; }
       }
       if (!best) {
-        if (lvl.idleTrack && this.balls.length) return A / 2 + (ax(this.balls[0]) - A / 2) * 0.4;
+        if (lvl.idleTrack && balls.length) return A / 2 + (ax(balls[0]) - A / 2) * 0.4;
         return A / 2;
       }
       let p;
