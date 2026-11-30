@@ -49,6 +49,11 @@ The link is shown in the server window and in the host lobby. Friends open it an
 - **Sudden Death**: one life each, and the ball speeds up fast.
 - **Chaos**: lots of power-ups, and the board layout changes after every goal.
 
+## Custom rules
+
+In Match Setup the host can tune each mode under **Custom rules**: ball start speed, max ball speed, speed-up per hit, paddle size, paddle speed and ball size (as a percentage of the mode's normal value).
+Under **Allowed power-ups** you pick which power-ups can spawn. The settings are saved, apply to LAN players too, and **Reset to normal** puts the sliders back to 100%.
+
 ## Power-ups
 
 Whoever hit the ball last gets the power-up it rolls over.

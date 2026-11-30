@@ -42,9 +42,17 @@
       this.effects = new BB.Effects(!this.demo);
       this.modeKey = BB.MODES[cfg.mode] ? cfg.mode : 'classic';
       this.mode = BB.MODES[this.modeKey];
-      this.maxSpeed = this.mode.max || BB.MAX_SPEED;
+      // Host-tuned settings (percentages) applied on top of the mode's values.
+      const tune = BB.cleanTune(cfg.tune);
+      this.base = this.mode.base * tune.ballSpeed / 100;
+      this.maxSpeed = Math.max(this.base, (this.mode.max || BB.MAX_SPEED) * tune.maxSpeed / 100);
+      this.ramp = 1 + (this.mode.ramp - 1) * tune.accel / 100;
+      this.paddleLen = BB.PADDLE_LEN * tune.paddleSize / 100;
+      this.paddleSpeed = BB.PADDLE_SPEED * tune.paddleSpeed / 100;
+      this.ballR = BB.BALL_R * tune.ballSize / 100;
+      this.powerList = BB.cleanPowerList(cfg.powerList);
       this.startLives = this.mode.lives || BB.clamp((cfg.lives | 0) || 5, 1, 10);
-      this.powerMode = this.mode.powerups || cfg.powerups || 'normal';
+      this.powerMode = this.powerList.length ? this.mode.powerups || cfg.powerups || 'normal' : 'off';
       this.obstaclesOn = !!(this.mode.obstacles || cfg.obstacles);
 
       this.seats = BB.SEAT_INFO.map((info, i) => {
@@ -53,7 +61,7 @@
         return {
           id: i, info, type: sc.type, name: sc.name || 'Player ' + (i + 1), color: sc.color || BB.COLORS[i],
           active, alive: active, lives: active ? this.startLives : 0, peer: sc.peer == null ? null : sc.peer,
-          pos: A / 2, vel: 0, len: BB.PADDLE_LEN, fx: {}, hitFlash: 0, outAt: null,
+          pos: A / 2, vel: 0, len: this.paddleLen, fx: {}, hitFlash: 0, outAt: null,
           ai: { timer: 0, target: A / 2 },
           pointer: null,                       // local mouse/touch target (axis coordinate)
           remote: { input: 0, pointer: null }, // input from a LAN client
@@ -187,7 +195,7 @@
       for (const s of this.seats) {
         s.hitFlash = Math.max(0, s.hitFlash - dt * 4);
         if (!s.alive) continue;
-        const target = BB.PADDLE_LEN * (s.fx.wide > 0 ? 1.6 : 1) * (s.fx.short > 0 ? 0.6 : 1);
+        const target = this.paddleLen * (s.fx.wide > 0 ? 1.6 : 1) * (s.fx.short > 0 ? 0.6 : 1);
         s.len += (target - s.len) * Math.min(1, dt * 10);
         const [lo, hi] = this.paddleBounds(s);
 
@@ -202,7 +210,7 @@
           if (ctl && ctl.pointer != null) {
             let tgt = rev < 0 ? A - ctl.pointer : ctl.pointer;
             tgt = BB.clamp(tgt, lo, hi);
-            const maxV = BB.PADDLE_SPEED * 1.6;
+            const maxV = this.paddleSpeed * 1.6;
             const v = BB.clamp((tgt - s.pos) / Math.max(dt, 1e-4), -maxV, maxV);
             s.vel = v;
             s.pos += v * dt;
@@ -217,7 +225,7 @@
               input = this.aiInput(s, dt, lvl);
               mul = lvl.speed * (rev < 0 ? 0.55 : 1);
             }
-            const tv = input * BB.PADDLE_SPEED * mul;
+            const tv = input * this.paddleSpeed * mul;
             s.vel += (tv - s.vel) * Math.min(1, dt * 20);
             s.pos += s.vel * dt;
           }
@@ -293,7 +301,7 @@
 
     spawnBall() {
       const b = {
-        id: nextId++, x: A / 2, y: A / 2, vx: 0, vy: 0, speed: this.mode.base, r: BB.BALL_R,
+        id: nextId++, x: A / 2, y: A / 2, vx: 0, vy: 0, speed: this.base, r: this.ballR,
         spin: 0, lastHit: null, big: 0, tiny: 0, ghost: 0, spawnT: 0.8, trail: [], portalCd: 0, idle: 0, idleSeat: null, stuck: null, dead: false,
       };
       this.balls.push(b);
@@ -327,7 +335,7 @@
         if (b.big > 0) b.big -= dt;
         if (b.tiny > 0) b.tiny -= dt;
         if (b.ghost > 0) b.ghost -= dt;
-        const rt = b.big > 0 ? 22 : b.tiny > 0 ? 7 : BB.BALL_R;
+        const rt = this.ballR * (b.big > 0 ? 22 / 12 : b.tiny > 0 ? 7 / 12 : 1);
         b.r += (rt - b.r) * Math.min(1, dt * 8);
 
         if (b.spawnT > 0) {
@@ -392,7 +400,7 @@
       if (i.axis === 'x') { b.x = s.pos + off; b.y = i.line + i.ny * dist; }
       else { b.y = s.pos + off; b.x = i.line + i.nx * dist; }
       if (b.stuck.t <= 0) {
-        const aim = BB.clamp(b.stuck.off + (s.vel / BB.PADDLE_SPEED) * 0.8, -1, 1);
+        const aim = BB.clamp(b.stuck.off + (s.vel / this.paddleSpeed) * 0.8, -1, 1);
         b.stuck = null;
         this.paddleBounce(b, s, aim, false);
         this.snd('hit', 0.6);
@@ -462,7 +470,7 @@
         const vn = b.vx * nx + b.vy * ny;
         if (vn < 0) {
           b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
-          b.speed = Math.min(this.maxSpeed, Math.max(b.speed * 1.05, this.mode.base));
+          b.speed = Math.min(this.maxSpeed, Math.max(b.speed * 1.05, this.base));
           u.flash = 1;
           this.fixAngle(b);
           this.snd('bumper');
@@ -537,12 +545,12 @@
       const axX = i.axis === 'x' ? 1 : 0, axY = i.axis === 'y' ? 1 : 0;
       const dx = i.nx * Math.cos(ang) + axX * Math.sin(ang);
       const dy = i.ny * Math.cos(ang) + axY * Math.sin(ang);
-      b.speed = Math.min(this.maxSpeed, b.speed * this.mode.ramp);
+      b.speed = Math.min(this.maxSpeed, b.speed * this.ramp);
       b.vx = dx * b.speed; b.vy = dy * b.speed;
       const cross = i.nx * axY - i.ny * axX;
-      b.spin = spinFromPaddle ? BB.clamp((s.vel / BB.PADDLE_SPEED) * 0.9 * cross, -0.9, 0.9) : 0;
+      b.spin = spinFromPaddle ? BB.clamp((s.vel / this.paddleSpeed) * 0.9 * cross, -0.9, 0.9) : 0;
       this.fixAngle(b);
-      const sn = (b.speed - this.mode.base) / (this.maxSpeed - this.mode.base);
+      const sn = (b.speed - this.base) / Math.max(1, this.maxSpeed - this.base);
       this.snd('hit', BB.clamp(sn, 0, 1));
       this.burst(b.x, b.y, s.color, 12, 280, 3, 0.45);
       this.emit({ k: 'shake', v: 2 + sn * 3 });
@@ -636,7 +644,7 @@
         if (this.obs.portals.some((p) => near(p.a.x, p.a.y, 80) || near(p.b.x, p.b.y, 80))) continue;
         if (this.obs.blockers.some((k) => near(k.cx, k.cy, 90))) continue;
         if (this.pickups.some((p) => near(p.x, p.y, 80))) continue;
-        const types = Object.keys(BB.POWERUPS);
+        const types = this.powerList;
         let total = 0;
         for (const t of types) total += BB.POWERUPS[t].w;
         let r = Math.random() * total, type = types[0];
@@ -683,7 +691,7 @@
         case 'tiny': b.tiny = 10; b.big = 0; break;
         case 'ghost': b.ghost = 4.5; break;
         case 'fast': b.speed = Math.min(this.maxSpeed, b.speed * 1.4); break;
-        case 'slow': b.speed = Math.max(this.mode.base * 0.75, b.speed * 0.6); break;
+        case 'slow': b.speed = Math.max(this.base * 0.75, b.speed * 0.6); break;
         case 'wide': s.fx.wide = 12; delete s.fx.short; break;
         case 'sticky': s.fx.sticky = 12; break;
         case 'auto': s.fx.auto = 8; break;

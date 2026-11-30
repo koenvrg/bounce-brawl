@@ -130,11 +130,44 @@ window.BB = window.BB || {};
     },
   ];
 
+  // Host-tunable match settings, as percentages of the mode's normal value (100 = default).
+  BB.TUNE = [
+    { key: 'ballSpeed',   label: 'Ball start speed',     min: 50, max: 250, step: 10 },
+    { key: 'maxSpeed',    label: 'Max ball speed',       min: 50, max: 250, step: 10 },
+    { key: 'accel',       label: 'Speed-up per hit',     min: 0,  max: 300, step: 25 },
+    { key: 'paddleSize',  label: 'Paddle size',          min: 50, max: 250, step: 10 },
+    { key: 'paddleSpeed', label: 'Paddle speed',         min: 50, max: 200, step: 10 },
+    { key: 'ballSize',    label: 'Ball size',            min: 50, max: 250, step: 10 },
+  ];
+  BB.defaultTune = () => {
+    const t = {};
+    for (const d of BB.TUNE) t[d.key] = 100;
+    return t;
+  };
+  // Returns a clean tune object (unknown keys dropped, values clamped to the slider range).
+  BB.cleanTune = (src) => {
+    const t = BB.defaultTune();
+    if (src && typeof src === 'object') {
+      for (const d of BB.TUNE) {
+        const v = Number(src[d.key]);
+        if (Number.isFinite(v)) t[d.key] = BB.clamp(Math.round(v), d.min, d.max);
+      }
+    }
+    return t;
+  };
+  // Returns the list of enabled power-up keys (all of them when the input is missing/invalid).
+  BB.cleanPowerList = (src) => {
+    const all = Object.keys(BB.POWERUPS);
+    return Array.isArray(src) ? all.filter((k) => src.includes(k)) : all;
+  };
+
   BB.DEFAULT_CONFIG = {
     mode: 'classic',
     lives: 5,
     powerups: 'normal',
     obstacles: true,
+    tune: BB.defaultTune(),
+    powerList: Object.keys(BB.POWERUPS),
     seats: [
       { type: 'human', name: 'Player 1', color: '#00f0ff' },
       { type: 'normal', name: 'Player 2', color: '#ff2bd6' },

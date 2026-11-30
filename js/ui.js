@@ -18,6 +18,8 @@
       if (s.lives >= 1 && s.lives <= 10) d.lives = s.lives | 0;
       if (['off', 'normal', 'lots'].includes(s.powerups)) d.powerups = s.powerups;
       if (typeof s.obstacles === 'boolean') d.obstacles = s.obstacles;
+      d.tune = BB.cleanTune(s.tune);
+      if (Array.isArray(s.powerList)) d.powerList = BB.cleanPowerList(s.powerList);
       if (Array.isArray(s.seats)) {
         s.seats.slice(0, 4).forEach((x, i) => {
           if (!x) return;
@@ -192,8 +194,80 @@
     setSeg('opt-power', mode.powerups || cfg.powerups, !!mode.powerups, (v) => { cfg.powerups = v; });
     setSeg('opt-obst', String(mode.obstacles || cfg.obstacles), !!mode.obstacles, (v) => { cfg.obstacles = v === 'true'; });
 
+    renderTune();
+    renderPowerList();
     renderLan();
     broadcastLobby();
+  }
+
+  // Custom rule sliders (percent of the mode's normal value).
+  function renderTune() {
+    const cfg = App.cfg;
+    cfg.tune = BB.cleanTune(cfg.tune);
+    const wrap = $('tune-list');
+    wrap.innerHTML = '';
+    for (const d of BB.TUNE) {
+      const opt = document.createElement('div');
+      opt.className = 'opt';
+      const label = document.createElement('span');
+      label.className = 'opt-label';
+      const val = document.createElement('b');
+      const show = () => {
+        const v = cfg.tune[d.key];
+        val.textContent = d.key === 'accel' && v === 0 ? 'Off' : v + '%';
+        val.classList.toggle('changed', v !== 100);
+      };
+      label.append(d.label + ' ', val);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = d.min; input.max = d.max; input.step = d.step;
+      input.value = cfg.tune[d.key];
+      input.setAttribute('aria-label', d.label);
+      input.oninput = () => { cfg.tune[d.key] = Number(input.value); show(); };
+      input.onchange = () => broadcastLobby();
+      show();
+      opt.append(label, input);
+      wrap.appendChild(opt);
+    }
+    $('tune-reset').onclick = () => { cfg.tune = BB.defaultTune(); BB.audio.menu(); renderSetup(); };
+  }
+
+  // Toggle which power-ups can spawn.
+  function renderPowerList() {
+    const cfg = App.cfg, mode = BB.MODES[cfg.mode];
+    cfg.powerList = BB.cleanPowerList(cfg.powerList);
+    const off = (mode.powerups || cfg.powerups) === 'off';
+    const all = Object.keys(BB.POWERUPS);
+    const wrap = $('power-list');
+    wrap.classList.toggle('disabled', off);
+    wrap.innerHTML = '';
+    for (const k of all) {
+      const def = BB.POWERUPS[k];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pw' + (cfg.powerList.includes(k) ? ' on' : '');
+      b.style.setProperty('--c', BB.CAT_COLORS[def.cat]);
+      b.title = def.desc;
+      b.innerHTML = `<span class="code">${esc(def.code)}</span><span class="name">${esc(def.name)}</span>`;
+      b.onclick = () => {
+        cfg.powerList = cfg.powerList.includes(k) ? cfg.powerList.filter((x) => x !== k) : all.filter((x) => x === k || cfg.powerList.includes(x));
+        BB.audio.menu();
+        renderSetup();
+      };
+      wrap.appendChild(b);
+    }
+    $('power-count').textContent = off ? '(power-ups are off)' : `(${cfg.powerList.length} of ${all.length})`;
+    $('power-all').onclick = () => { cfg.powerList = all.slice(); BB.audio.menu(); renderSetup(); };
+    $('power-none').onclick = () => { cfg.powerList = []; BB.audio.menu(); renderSetup(); };
+  }
+
+  // Short text of the changed custom rules, for the LAN lobby.
+  function tuneSummary(cfg) {
+    const t = BB.cleanTune(cfg.tune);
+    const parts = BB.TUNE.filter((d) => t[d.key] !== 100).map((d) => `${d.label} ${d.key === 'accel' && !t[d.key] ? 'Off' : t[d.key] + '%'}`);
+    const n = BB.cleanPowerList(cfg.powerList).length, total = Object.keys(BB.POWERUPS).length;
+    if (n < total) parts.push(n ? `${n}/${total} power-ups` : 'no power-ups');
+    return parts.join(' · ');
   }
 
   function setSeg(id, value, disabled, onPick) {
@@ -231,6 +305,7 @@
     BB.Host.broadcast({
       t: 'lobby',
       mode: BB.MODES[cfg.mode].name,
+      rules: tuneSummary(cfg),
       seats: cfg.seats.map((s, i) => ({
         label: BB.SEAT_INFO[i].label,
         type: s.type,
@@ -414,6 +489,7 @@
     $('lobby-you').innerHTML = me >= 0
       ? `You play <b style="color:${esc(L.seats[me].color)}">${esc(L.seats[me].label)}</b> · Mode: <b>${esc(L.mode)}</b>`
       : `You are watching. The host can give you a seat. · Mode: <b>${esc(L.mode)}</b>`;
+    if (L.rules) $('lobby-you').innerHTML += `<br><span class="muted-inline">Custom rules: ${esc(L.rules)}</span>`;
     const typeText = (s) => (s.type === 'off' ? 'Empty' : s.type === 'remote' ? 'LAN player' : s.type === 'human' ? 'Host PC player' : BB.AI_LEVELS[s.type] ? BB.AI_LEVELS[s.type].label : s.type);
     $('lobby-seats').innerHTML = L.seats.map((s, i) =>
       `<div class="lobby-seat${i === me ? ' me' : ''}"><span class="dot" style="--c:${esc(s.color)}"></span>` +
